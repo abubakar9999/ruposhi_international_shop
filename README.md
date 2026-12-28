@@ -30,7 +30,7 @@ the 6-digit code.
 | Checkout as guest or signed in; saved addresses; delivery charge by area | `/checkout` |
 | Order confirmation and live status timeline; cancel while still "placed" | `/order/[number]` |
 | Track an order with order number + phone | `/track` |
-| Log in / sign up with phone + SMS code, then create a profile | `/login` |
+| Log in / sign up with email + password (email confirmed), Google, or phone + SMS code | `/login` |
 | My orders (track, reorder), profile (name, email, skin type), saved addresses | `/account` |
 
 Guest orders are linked to the account automatically when the customer later signs up with the same phone.

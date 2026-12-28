@@ -30,7 +30,13 @@ export type ShopConfig = {
   delivery_outside: number;
   free_delivery_above: number;
   payment_methods: PaymentMethod[];
+  /** False when the server has no SMS service, so codes cannot be sent. */
+  sms_login: boolean;
+  /** Public Firebase web config, or null when email and Google login are off. */
+  firebase: FirebaseConfig | null;
 };
+
+export type FirebaseConfig = { apiKey: string; authDomain: string; projectId: string; appId: string };
 
 export type Area = 'dhaka' | 'outside';
 
@@ -74,9 +80,12 @@ export type Quote = {
 
 export type Customer = {
   id: string;
+  /** Empty for customers who log in with email or Google. */
   phone: string;
   full_name: string;
   email: string;
+  /** True for email and Google accounts; their email cannot be edited here. */
+  email_verified: boolean;
   skin_type: string;
   created_at: string;
 };

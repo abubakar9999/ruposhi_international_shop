@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import type { ShopProduct } from '@/lib/api';
 import { displayName, money } from '@/lib/format';
-import { ProductMedia } from './ProductMedia';
+import { PhotoStrip } from './PhotoStrip';
 import { useShop } from './ShopProvider';
 import { WishButton } from './WishButton';
 
@@ -15,9 +15,9 @@ export function ProductCard({ product, priority }: { product: ShopProduct; prior
   return (
     <article className="product-card">
       <div className="media-wrap">
-        <Link href={href} className="media" tabIndex={-1} aria-hidden="true">
-          <ProductMedia product={product} priority={priority} />
-        </Link>
+        <div className="media">
+          <PhotoStrip product={product} priority={priority} href={href} />
+        </div>
         {!product.in_stock && <span className="ribbon">Out of stock</span>}
         {product.in_stock && off > 0 && <span className="ribbon ribbon-sale">−{off}%</span>}
         {product.in_stock && off === 0 && product.low_stock_left > 0 && <span className="ribbon ribbon-warn">Only {product.low_stock_left} left</span>}

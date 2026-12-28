@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ShopProduct } from '@/lib/api';
 import { deliveryDaysLabel, deliveryWindow, displayName, money } from '@/lib/format';
 import { ShareIcon, TruckIcon } from './Icons';
-import { ProductMedia } from './ProductMedia';
+import { PhotoStrip } from './PhotoStrip';
 import { ProductRail, RecentlyViewed } from './ProductRail';
 import { MAX_QTY, useShop } from './ShopProvider';
 import { WishButton } from './WishButton';
@@ -49,7 +49,6 @@ export function ProductDetail({ product, related = [] }: { product: ShopProduct;
   };
   const router = useRouter();
   const [qty, setQty] = useState(1);
-  const [shown, setShown] = useState(0);
   const [lang, setLang] = useState<'en' | 'bn'>('en');
   const hasBN = Boolean(product.name_bn || product.description_bn);
   const maxQty = product.low_stock_left > 0 ? Math.min(MAX_QTY, product.low_stock_left) : MAX_QTY;
@@ -62,18 +61,7 @@ export function ProductDetail({ product, related = [] }: { product: ShopProduct;
       </Link>
       <div className="pdp">
         <div className="pdp-media">
-          <div className="main zoomable">
-            <ProductMedia product={product} index={shown} priority />
-          </div>
-          {product.images.length > 1 && (
-            <div className="thumbs" role="group" aria-label="Product photos">
-              {product.images.map((_, i) => (
-                <button key={i} type="button" aria-current={i === shown} aria-label={`Photo ${i + 1}`} onClick={() => setShown(i)}>
-                  <ProductMedia product={product} index={i} />
-                </button>
-              ))}
-            </div>
-          )}
+          <PhotoStrip key={product.id} product={product} priority thumbs />
         </div>
 
         <div className="pdp-info">

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { useShop, type CartLine } from '@/components/ShopProvider';
 import { api, type Address, type Area, type Customer, type ShopOrder } from '@/lib/api';
-import { PAYMENT_LABEL, SKIN_TYPES, STATUS_LABEL, displayName, money, shortDate } from '@/lib/format';
+import { PAYMENT_LABEL, SKIN_TYPES, STATUS_LABEL, displayName, money, normalizePhone, shortDate } from '@/lib/format';
 
 type Tab = 'orders' | 'profile' | 'addresses';
 
@@ -21,7 +21,7 @@ export default function AccountPage() {
 
   if (!authChecked || !customer) return <div className="skeleton" style={{ height: 360 }} />;
 
-  const initials = (customer.full_name || customer.phone)
+  const initials = (customer.full_name || customer.phone || customer.email)
     .split(/\s+/)
     .map((w) => w.charAt(0))
     .join('')
@@ -43,8 +43,8 @@ export default function AccountPage() {
             </span>
             <div style={{ minWidth: 0 }}>
               <strong style={{ display: 'block' }}>{customer.full_name || 'Welcome'}</strong>
-              <span className="muted" style={{ fontSize: 13 }}>
-                {customer.phone}
+              <span className="muted ellipsis" style={{ fontSize: 13, display: 'block' }}>
+                {customer.phone || customer.email}
               </span>
             </div>
           </div>
@@ -70,7 +70,7 @@ export default function AccountPage() {
       <div className="main-col">
         {tab === 'orders' && <Orders />}
         {tab === 'profile' && <Profile customer={customer} />}
-        {tab === 'addresses' && <Addresses />}
+        {tab === 'addresses' && <Addresses needsPhone={!customer.phone} />}
       </div>
     </div>
   );
@@ -197,17 +197,28 @@ function Profile({ customer }: { customer: Customer }) {
             Full name
             <input id="pr-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
           </label>
-          <label className="field" htmlFor="pr-email">
-            Email
-            <input id="pr-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
-          </label>
+          {customer.email_verified ? (
+            <div className="field">
+              Email
+              <span className="muted" style={{ fontWeight: 400 }}>
+                {customer.email} · verified
+              </span>
+            </div>
+          ) : (
+            <label className="field" htmlFor="pr-email">
+              Email
+              <input id="pr-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+            </label>
+          )}
         </div>
-        <div className="field">
-          Mobile number
-          <span className="muted" style={{ fontWeight: 400 }}>
-            {customer.phone} · verified by SMS
-          </span>
-        </div>
+        {customer.phone && (
+          <div className="field">
+            Mobile number
+            <span className="muted" style={{ fontWeight: 400 }}>
+              {customer.phone} · verified by SMS
+            </span>
+          </div>
+        )}
         <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
           <legend className="field" style={{ marginBottom: 8 }}>
             Skin type
@@ -235,13 +246,15 @@ function Profile({ customer }: { customer: Customer }) {
   );
 }
 
-function Addresses() {
+/** Email accounts have no mobile number, so each address asks for one for the courier. */
+function Addresses({ needsPhone }: { needsPhone: boolean }) {
   const { toast } = useShop();
   const [list, setList] = useState<Address[] | null>(null);
   const [adding, setAdding] = useState(false);
   const [label, setLabel] = useState('Home');
   const [area, setArea] = useState<Area>('dhaka');
   const [line, setLine] = useState('');
+  const [phone, setPhone] = useState('');
   const [makeDefault, setMakeDefault] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -256,11 +269,13 @@ function Addresses() {
   const add = async () => {
     setError('');
     if (line.trim().length < 10) return setError('Enter the full address: house, road, area, district.');
+    const mobile = needsPhone ? normalizePhone(phone) : '';
+    if (needsPhone && !mobile) return setError('Enter an 11-digit mobile number starting with 01.');
     setBusy(true);
     try {
       await api<Address>('/shop/me/addresses', {
         method: 'POST',
-        body: { label: label.trim() || 'Home', area, address_line: line.trim(), is_default: makeDefault },
+        body: { label: label.trim() || 'Home', area, address_line: line.trim(), is_default: makeDefault, ...(mobile ? { phone: mobile } : {}) },
       });
       setAdding(false);
       setLine('');
@@ -323,6 +338,12 @@ function Addresses() {
               </div>
             </div>
           </div>
+          {needsPhone && (
+            <label className="field" htmlFor="a-phone">
+              Mobile number for delivery
+              <input id="a-phone" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="01XXXXXXXXX" autoComplete="tel" />
+            </label>
+          )}
           <label className="field" htmlFor="a-line">
             Full address
             <textarea id="a-line" value={line} onChange={(e) => setLine(e.target.value)} rows={2} placeholder="House, road, area, district" />

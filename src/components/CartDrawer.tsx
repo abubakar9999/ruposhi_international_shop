@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link from './Store';
 import { usePathname } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, type ShopConfig } from '@/lib/api';
@@ -66,7 +66,7 @@ export function CartDrawer() {
       <aside className="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" inert={!cartOpen}>
         <div className="drawer-head">
           <h2 id="drawer-title">
-            Your bag <span className="muted">({cartCount})</span>
+            Your cart <span className="muted">({cartCount})</span>
           </h2>
           <button ref={closeRef} type="button" className="icon-btn" aria-label="Close cart" onClick={closeCart}>
             <CloseIcon />
@@ -88,7 +88,7 @@ export function CartDrawer() {
         <div className="drawer-body">
           {cart.length === 0 ? (
             <div className="empty" style={{ padding: '48px 8px' }}>
-              <p style={{ margin: '0 0 16px', fontWeight: 700 }}>Your bag is empty</p>
+              <p style={{ margin: '0 0 16px', fontWeight: 700 }}>Your cart is empty</p>
               <button type="button" className="btn btn-primary" onClick={closeCart}>
                 Start shopping
               </button>

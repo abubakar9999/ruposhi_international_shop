@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link, { useStore } from '@/components/Store';
 import { useParams, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { CheckCircle } from '@/components/Icons';
@@ -13,6 +13,7 @@ import { TruckIcon } from '@/components/Icons';
 function OrderView() {
   const { number } = useParams<{ number: string }>();
   const params = useSearchParams();
+  const { partner } = useStore();
   const justPlaced = params.get('placed') === '1';
   const { customer, authChecked, toast } = useShop();
   const [order, setOrder] = useState<ShopOrder | null>(null);
@@ -110,7 +111,7 @@ function OrderView() {
 
       <section className="card" aria-labelledby="status-title">
         <h2 id="status-title">Order status</h2>
-        {!justPlaced && order.status !== 'delivered' && order.status !== 'cancelled' && (
+        {!justPlaced && !['delivered', 'cancelled', 'returned'].includes(order.status) && (
           <div className="eta-box" style={{ marginBottom: 14 }}>
             <TruckIcon />
             <span>
@@ -157,7 +158,7 @@ function OrderView() {
         </p>
       </section>
 
-      {authChecked && !customer && order.status !== 'cancelled' && (
+      {authChecked && !customer && !partner && order.status !== 'cancelled' && (
         <section className="guest-note" style={{ borderRadius: 24, padding: 24 }}>
           <div style={{ flex: '1 1 320px' }}>
             <strong style={{ fontSize: 17 }}>Optional: save your details for next time</strong>

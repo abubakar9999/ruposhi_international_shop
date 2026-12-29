@@ -5,6 +5,9 @@ export function StatusTimeline({ status }: { status: OrderStatus }) {
   if (status === 'cancelled') {
     return <p className="alert alert-error" style={{ margin: 0 }}>This order was cancelled. Nothing will be delivered or charged.</p>;
   }
+  if (status === 'returned') {
+    return <p className="alert alert-error" style={{ margin: 0 }}>This order was returned to us.</p>;
+  }
   const reached = STATUS_STEPS.findIndex((s) => s.id === status);
   return (
     <ol className="timeline">

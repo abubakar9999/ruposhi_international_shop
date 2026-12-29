@@ -2,31 +2,34 @@
 
 import { useEffect, useState } from 'react';
 import { api, type ShopProduct } from './api';
+import { currentStore } from './store';
 
 // One shared copy of the public catalog in the browser, loaded the first time something needs it
 // (search suggestions, wishlist, recently viewed). Refreshed after five minutes.
 const TTL_MS = 5 * 60 * 1000;
-let cache: { at: number; list: ShopProduct[] } | null = null;
-let pending: Promise<ShopProduct[]> | null = null;
+// Kept per shop, because each entrepreneur has their own products and prices.
+const cache = new Map<string, { at: number; list: ShopProduct[] }>();
+const pending = new Map<string, Promise<ShopProduct[]>>();
 
 function fresh(): ShopProduct[] | null {
-  return cache && Date.now() - cache.at < TTL_MS ? cache.list : null;
+  const hit = cache.get(currentStore());
+  return hit && Date.now() - hit.at < TTL_MS ? hit.list : null;
 }
 
 export function loadProducts(): Promise<ShopProduct[]> {
   const hit = fresh();
   if (hit) return Promise.resolve(hit);
-  if (!pending) {
-    pending = api<ShopProduct[]>('/shop/products', { auth: false })
-      .then((list) => {
-        cache = { at: Date.now(), list };
-        return list;
-      })
-      .finally(() => {
-        pending = null;
-      });
-  }
-  return pending;
+  const store = currentStore();
+  const running = pending.get(store);
+  if (running) return running;
+  const load = api<ShopProduct[]>('/shop/products', { auth: false })
+    .then((list) => {
+      cache.set(store, { at: Date.now(), list });
+      return list;
+    })
+    .finally(() => pending.delete(store));
+  pending.set(store, load);
+  return load;
 }
 
 /** The catalog, or null while it loads. Pass enabled=false to wait (e.g. until the search box is focused). */

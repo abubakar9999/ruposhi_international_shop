@@ -2,6 +2,8 @@
 // In the browser every call goes to this site's own /api/v1 proxy (see app/api/v1),
 // so the API address is configured once, on the server, at runtime.
 
+import { currentStore, withStore } from './store';
+
 export type ShopProduct = {
   id: string;
   sku: string;
@@ -40,7 +42,7 @@ export type FirebaseConfig = { apiKey: string; authDomain: string; projectId: st
 
 export type Area = 'dhaka' | 'outside';
 
-export type OrderStatus = 'placed' | 'confirmed' | 'packed' | 'shipped' | 'delivered' | 'cancelled';
+export type OrderStatus = 'placed' | 'confirmed' | 'packed' | 'shipped' | 'delivered' | 'cancelled' | 'returned';
 
 export type ShopOrderItem = {
   product_id: string;
@@ -115,7 +117,7 @@ export function serverApiBase(): string {
   return clean.endsWith('/api/v1') ? clean : `${clean}/api/v1`;
 }
 
-const TOKEN_KEY = 'rs_token';
+export const TOKEN_KEY = 'rs_token';
 
 export function getToken(): string | null {
   if (typeof window === 'undefined') return null;
@@ -134,7 +136,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   if (token) headers.Authorization = `Bearer ${token}`;
   let res: Response;
   try {
-    res = await fetch(`/api/v1${path}`, {
+    res = await fetch(`/api/v1${withStore(path, currentStore())}`, {
       method: init.method ?? 'GET',
       headers,
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
@@ -150,6 +152,21 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     throw new ApiError(res.status, message);
   }
   return data as T;
+}
+
+/** Sends one image to the shop API and returns its address. */
+export async function uploadImage(path: string, file: Blob, name: string): Promise<{ url: string }> {
+  const form = new FormData();
+  form.append('file', file, name);
+  let res: Response;
+  try {
+    res = await fetch(`/api/v1${path}`, { method: 'POST', headers: { Authorization: `Bearer ${getToken() ?? ''}` }, body: form });
+  } catch {
+    throw new ApiError(0, 'We could not reach the shop. Check your internet connection and try again.');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, typeof data?.error === 'string' ? capitalize(data.error) : 'The upload failed. Please try again.');
+  return data as { url: string };
 }
 
 /** Server-component fetch straight to the Go API. Returns null when the API is unreachable. */

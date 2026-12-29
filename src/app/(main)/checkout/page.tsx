@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link, { useStore } from '@/components/Store';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { useShop } from '@/components/ShopProvider';
@@ -22,6 +22,7 @@ function validate(f: Form): Errors {
 
 export default function CheckoutPage() {
   const router = useRouter();
+  const { partner, path } = useStore();
   const { cart, ready, customer, authChecked, clearCart } = useShop();
   const [config, setConfig] = useState<ShopConfig | null>(null);
   const [addresses, setAddresses] = useState<Address[]>([]);
@@ -128,7 +129,7 @@ export default function CheckoutPage() {
       });
       window.sessionStorage.setItem(LAST_ORDER_KEY, JSON.stringify(order));
       clearCart();
-      router.push(`/order/${encodeURIComponent(order.order_number)}?placed=1`);
+      router.push(path(`/order/${encodeURIComponent(order.order_number)}?placed=1`));
     } catch (err) {
       setSubmitError((err as Error).message);
       setPlacing(false);
@@ -176,10 +177,11 @@ export default function CheckoutPage() {
               <span>
                 <strong>No account needed.</strong> Enter your delivery details below and place your order.
               </span>
-              <span className="muted" style={{ fontSize: 14 }}>
-                Ordered before?{' '}
-                <Link href="/login?next=/checkout">Log in (optional)</Link>
-              </span>
+              {!partner && (
+                <span className="muted" style={{ fontSize: 14 }}>
+                  Ordered before? <Link href="/login?next=/checkout">Log in (optional)</Link>
+                </span>
+              )}
             </div>
           )}
 

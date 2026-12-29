@@ -39,6 +39,7 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
   shipped: 'Shipped',
   delivered: 'Delivered',
   cancelled: 'Cancelled',
+  returned: 'Returned',
 };
 
 export const PAYMENT_LABEL: Record<string, string> = {
@@ -60,6 +61,12 @@ export function productTint(key: string): string {
 /** Product names in the catalog start with the brand; the shop shows the brand separately. */
 export function displayName(name: string): string {
   return name.replace(/^TIA'?M\s+/i, '');
+}
+
+/** "Pore Cream 50ml (5% Niacinamide)" → title "Pore Cream 50ml", detail "5% Niacinamide". */
+export function splitName(name: string): { title: string; detail: string } {
+  const m = /^(.+?)\s*\(([^()]+)\)\s*$/.exec(displayName(name));
+  return m ? { title: m[1], detail: m[2] } : { title: displayName(name), detail: '' };
 }
 
 /** Typical delivery time by area, in days after the order is placed. */

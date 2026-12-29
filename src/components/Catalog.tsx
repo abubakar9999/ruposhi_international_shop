@@ -1,8 +1,10 @@
 'use client';
 
+import { useStore } from './Store';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo } from 'react';
 import type { Category, ShopProduct } from '@/lib/api';
+import { CategoryTiles } from './CategoryTiles';
 import { ProductCard } from './ProductCard';
 
 const SORTS = [
@@ -15,6 +17,7 @@ const SORTS = [
 export function Catalog({ products, categories }: { products: ShopProduct[]; categories: Category[] }) {
   const params = useSearchParams();
   const router = useRouter();
+  const { path } = useStore();
   const pathname = usePathname();
   const category = params.get('category') ?? '';
   const skin = params.get('skin') ?? '';
@@ -23,10 +26,11 @@ export function Catalog({ products, categories }: { products: ShopProduct[]; cat
   const q = (params.get('q') ?? '').trim().toLowerCase();
 
   // Skin types offered by at least one product, so the filter never shows an empty choice.
+  // One choice for everything (such as "all") is not worth a filter.
   const skinTypes = useMemo(() => {
     const set = new Set<string>();
     products.forEach((p) => p.skin_types.forEach((s) => s && set.add(s)));
-    return [...set].sort();
+    return set.size > 1 ? [...set].sort() : [];
   }, [products]);
 
   const list = useMemo(() => {
@@ -36,7 +40,7 @@ export function Catalog({ products, categories }: { products: ShopProduct[]; cat
       if (skin && !p.skin_types.includes(skin)) return false;
       if (inStock && !p.in_stock) return false;
       if (words.length === 0) return true;
-      const hay = `${p.name} ${p.name_bn} ${p.category} ${p.description} ${p.skin_types.join(' ')}`.toLowerCase();
+      const hay = `${p.name} ${p.name_bn} ${p.brand} ${p.category} ${p.description} ${p.skin_types.join(' ')}`.toLowerCase();
       return words.every((w) => hay.includes(w));
     });
     if (sort === 'price-asc') out.sort((a, b) => a.price - b.price);
@@ -60,25 +64,19 @@ export function Catalog({ products, categories }: { products: ShopProduct[]; cat
   return (
     <section aria-labelledby="products-title">
       <div className="section-head" id="products">
-        <div>
-          <h2 id="products-title">Shop by category</h2>
-          <p className="muted" style={{ margin: '4px 0 0' }} aria-live="polite">
-            {label}
-          </p>
-        </div>
-        <div className="chips chips-scroll" role="group" aria-label="Filter by category">
-          <button type="button" className="chip" aria-pressed={!category} onClick={() => setParam('category', '')}>
-            All
-          </button>
-          {categories.map((c) => (
-            <button key={c.name} type="button" className="chip" aria-pressed={category === c.name} onClick={() => setParam('category', c.name)}>
-              {c.name} <span className="chip-count">{c.count}</span>
-            </button>
-          ))}
-        </div>
+        <h2 id="products-title">Our products</h2>
       </div>
+      <CategoryTiles categories={categories} products={products} value={category} onChange={(c) => setParam('category', c)} />
 
       <div className="toolbar">
+        <p className="toolbar-count" aria-live="polite">
+          {filtered ? label : ''}
+        </p>
+        {q && (
+          <button type="button" className="link-btn" onClick={() => setParam('q', '')}>
+            Clear search
+          </button>
+        )}
         {skinTypes.length > 0 && (
           <label className="select-pill">
             <span>Skin type</span>
@@ -97,7 +95,7 @@ export function Catalog({ products, categories }: { products: ShopProduct[]; cat
           <span className="toggle-track" aria-hidden="true" />
           <span>In stock only</span>
         </label>
-        <label className="select-pill" style={{ marginLeft: 'auto' }}>
+        <label className="select-pill">
           <span>Sort</span>
           <select value={sort} onChange={(e) => setParam('sort', e.target.value)}>
             {SORTS.map((s) => (
@@ -112,16 +110,14 @@ export function Catalog({ products, categories }: { products: ShopProduct[]; cat
       {list.length > 0 ? (
         <div className="product-grid">
           {list.map((p, i) => (
-            <div className="reveal" key={p.id} style={{ animationDelay: `${Math.min(i, 12) * 35}ms` }}>
-              <ProductCard product={p} priority={i < 4} />
-            </div>
+            <ProductCard key={p.id} product={p} priority={i < 4} />
           ))}
         </div>
       ) : (
         <div className="card empty">
           <p style={{ margin: '0 0 16px', fontWeight: 700 }}>No products match your filters.</p>
           {filtered && (
-            <button type="button" className="btn btn-outline" onClick={() => router.replace('/#products', { scroll: false })}>
+            <button type="button" className="btn btn-outline" onClick={() => router.replace(path('/#products'), { scroll: false })}>
               Clear filters
             </button>
           )}

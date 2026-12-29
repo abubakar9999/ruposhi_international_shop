@@ -1,15 +1,16 @@
-import { ChatIcon } from './Icons';
+'use client';
 
-/**
- * Floating "Chat with us" button that opens WhatsApp.
- * Shown only when NEXT_PUBLIC_WHATSAPP_NUMBER is set (international format, e.g. 8801XXXXXXXXX).
- */
+import { whatsappLink } from '@/lib/company';
+import { ChatIcon } from './Icons';
+import { useStore } from './Store';
+
+/** Floating button that opens WhatsApp. An entrepreneur's shop uses their own number. */
 export function ChatButton() {
-  const number = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '').replace(/\D/g, '');
-  if (!number) return null;
-  const text = encodeURIComponent("Hi Ruposhi International, I have a question about a TIA'M product.");
+  const { partner } = useStore();
+  const href = whatsappLink(partner);
+  if (!href) return null;
   return (
-    <a className="chat-fab" href={`https://wa.me/${number}?text=${text}`} target="_blank" rel="noopener noreferrer" aria-label="Chat with us on WhatsApp">
+    <a className="chat-fab" href={href} target="_blank" rel="noopener noreferrer" aria-label="Chat with us on WhatsApp">
       <ChatIcon />
       <span>Chat with us</span>
     </a>

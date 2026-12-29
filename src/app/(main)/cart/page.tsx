@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link, { useStore } from '@/components/Store';
 import { useEffect, useState } from 'react';
 import { ProductMedia } from '@/components/ProductMedia';
 import { MAX_QTY, useShop } from '@/components/ShopProvider';
@@ -8,7 +8,9 @@ import { api, type Quote } from '@/lib/api';
 import { displayName, money } from '@/lib/format';
 
 export default function CartPage() {
-  const { cart, ready, setQty, removeFromCart, cartCount } = useShop();
+  const { cart, ready, setQty, removeFromCart, cartCount, customer, authChecked } = useShop();
+  const { partner } = useStore();
+  const canLogIn = !partner && authChecked && !customer;
   const [quote, setQuote] = useState<Quote | null>(null);
   const [problem, setProblem] = useState('');
 
@@ -48,12 +50,17 @@ export default function CartPage() {
   if (cart.length === 0) {
     return (
       <>
-        <h1 style={{ fontSize: 32, margin: '0 0 20px' }}>Your cart</h1>
+        <h1 className="page-title" style={{ marginBottom: 20 }}>Your cart</h1>
         <div className="card empty">
           <p style={{ margin: '0 0 16px', fontSize: 18, fontWeight: 700 }}>Your cart is empty</p>
-          <Link href="/" className="btn btn-primary">
-            Browse products
+          <Link href="/#products" className="btn btn-primary">
+            See all products
           </Link>
+          {canLogIn && (
+            <p className="muted" style={{ margin: '16px 0 0' }}>
+              Saved products in your account? <Link href="/login?next=/cart">Log in</Link> to see them.
+            </p>
+          )}
         </div>
       </>
     );
@@ -64,7 +71,7 @@ export default function CartPage() {
 
   return (
     <>
-      <h1 style={{ fontSize: 32, margin: '0 0 20px' }}>Your cart</h1>
+      <h1 className="page-title" style={{ marginBottom: 20 }}>Your cart</h1>
       <div className="split">
         <div className="main-col">
           <div className="card" style={{ paddingTop: 4, paddingBottom: 4 }}>
@@ -129,7 +136,15 @@ export default function CartPage() {
               </Link>
             )}
             <p className="muted" style={{ margin: 0, fontSize: 13, textAlign: 'center' }}>
-              No account needed to order.
+              {canLogIn ? (
+                <>
+                  You can order without an account. <Link href="/login?next=/cart">Log in</Link> to keep this cart in yours.
+                </>
+              ) : customer && !partner ? (
+                'This cart is saved to your account.'
+              ) : (
+                'No account needed to order.'
+              )}
             </p>
             <Link href="/" className="btn btn-ghost">
               Continue shopping

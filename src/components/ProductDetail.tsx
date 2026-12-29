@@ -1,11 +1,12 @@
 'use client';
 
-import Link from 'next/link';
+import Link, { useStore } from './Store';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { ShopProduct } from '@/lib/api';
-import { deliveryDaysLabel, deliveryWindow, displayName, money } from '@/lib/format';
-import { ShareIcon, TruckIcon } from './Icons';
+import { whatsappLink } from '@/lib/company';
+import { deliveryDaysLabel, deliveryWindow, displayName, money, splitName } from '@/lib/format';
+import { CashIcon, ChatIcon, ShareIcon, TruckIcon } from './Icons';
 import { PhotoStrip } from './PhotoStrip';
 import { ProductRail, RecentlyViewed } from './ProductRail';
 import { MAX_QTY, useShop } from './ShopProvider';
@@ -48,16 +49,19 @@ export function ProductDetail({ product, related = [] }: { product: ShopProduct;
     }
   };
   const router = useRouter();
+  const { path, partner } = useStore();
   const [qty, setQty] = useState(1);
   const [lang, setLang] = useState<'en' | 'bn'>('en');
+  const { title, detail } = splitName(product.name);
+  const askHref = whatsappLink(partner, `Hi, I have a question about ${displayName(product.name)}.`);
   const hasBN = Boolean(product.name_bn || product.description_bn);
   const maxQty = product.low_stock_left > 0 ? Math.min(MAX_QTY, product.low_stock_left) : MAX_QTY;
   const description = lang === 'bn' && product.description_bn ? product.description_bn : product.description;
 
   return (
     <>
-      <Link href="/" className="btn btn-ghost" style={{ paddingLeft: 0 }}>
-        ← Back to shop
+      <Link href="/#products" className="btn btn-ghost" style={{ paddingLeft: 0 }}>
+        All products
       </Link>
       <div className="pdp">
         <div className="pdp-media">
@@ -66,9 +70,9 @@ export function ProductDetail({ product, related = [] }: { product: ShopProduct;
 
         <div className="pdp-info">
           <div className="row" style={{ justifyContent: 'space-between', gap: 12 }}>
-            <span className="eyebrow" style={{ margin: 0 }}>
-              {product.brand} · {product.category}
-            </span>
+            <Link href={`/?category=${encodeURIComponent(product.category)}#products`} className="pdp-cat">
+              {product.brand} {product.category}
+            </Link>
             {hasBN && (
               <div className="chips" role="group" aria-label="Language">
                 <button type="button" className="chip" aria-pressed={lang === 'en'} onClick={() => setLang('en')}>
@@ -81,9 +85,10 @@ export function ProductDetail({ product, related = [] }: { product: ShopProduct;
             )}
           </div>
           <div className="row" style={{ gap: 12, justifyContent: 'space-between', flexWrap: 'nowrap', alignItems: 'flex-start' }}>
-            <h1 lang={lang === 'bn' && product.name_bn ? 'bn' : 'en'}>
-              {lang === 'bn' && product.name_bn ? product.name_bn : displayName(product.name)}
-            </h1>
+            <div>
+              <h1 lang={lang === 'bn' && product.name_bn ? 'bn' : 'en'}>{lang === 'bn' && product.name_bn ? product.name_bn : title}</h1>
+              {detail && <p className="pdp-detail">{detail}</p>}
+            </div>
             <div className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>
               <WishButton productId={product.id} name={product.name} className="icon-btn icon-btn-line" />
               <button type="button" className="icon-btn icon-btn-line" aria-label="Share this product" onClick={share}>
@@ -126,7 +131,7 @@ export function ProductDetail({ product, related = [] }: { product: ShopProduct;
                 style={{ flex: '1 1 150px' }}
                 onClick={() => {
                   addToCart(product, qty);
-                  router.push('/checkout');
+                  router.push(path('/checkout'));
                 }}
               >
                 Buy now
@@ -136,13 +141,19 @@ export function ProductDetail({ product, related = [] }: { product: ShopProduct;
 
           <div className="assure">
             <span>
-              <TruckIcon /> Inside Dhaka {deliveryDaysLabel('dhaka')} · Outside Dhaka {deliveryDaysLabel('outside')}
+              <TruckIcon /> {deliveryDaysLabel('dhaka')} in Dhaka, {deliveryDaysLabel('outside')} outside
             </span>
             {eta && product.in_stock && (
               <span className="assure-eta">Order today, arrives {eta} in Dhaka</span>
             )}
-            <span>✓ Genuine TIA&apos;M, batch &amp; expiry tracked</span>
-            <span>✓ Cash on delivery, no account needed</span>
+            <span>
+              <CashIcon /> Cash on delivery, no account needed
+            </span>
+            {askHref && (
+              <a href={askHref} target="_blank" rel="noopener noreferrer">
+                <ChatIcon size={18} /> {product.in_stock ? 'Ask about this product on WhatsApp' : 'Ask on WhatsApp when it will be back'}
+              </a>
+            )}
           </div>
 
           {description && (
@@ -158,25 +169,15 @@ export function ProductDetail({ product, related = [] }: { product: ShopProduct;
                 <strong>{product.pack_size}</strong>
               </li>
             )}
-            {product.skin_types.length > 0 && (
+            {product.skin_types.length > 0 && !product.skin_types.includes('all') && (
               <li>
                 <span className="muted">Suits</span>
-                <strong>{product.skin_types.join(', ')} skin</strong>
+                <strong>{product.skin_types.map((s) => s.replace('_', '-')).join(', ')} skin</strong>
               </li>
             )}
             <li>
               <span className="muted">SKU</span>
               <strong>{product.sku}</strong>
-            </li>
-            <li>
-              <span className="muted">Payment</span>
-              <strong>Cash on delivery</strong>
-            </li>
-            <li>
-              <span className="muted">Delivery time</span>
-              <strong>
-                Dhaka {deliveryDaysLabel('dhaka')}, outside {deliveryDaysLabel('outside')}
-              </strong>
             </li>
             <li>
               <span className="muted">Delivery charge</span>
@@ -192,7 +193,7 @@ export function ProductDetail({ product, related = [] }: { product: ShopProduct;
       {product.in_stock && (
         <div className={`buy-bar${buyHidden ? ' show' : ''}`} aria-hidden={!buyHidden} inert={!buyHidden}>
           <div className="stack" style={{ minWidth: 0 }}>
-            <span className="ellipsis" style={{ fontSize: 13 }}>{displayName(product.name)}</span>
+            <span className="ellipsis" style={{ fontSize: 14 }}>{title}</span>
             <strong>{money(product.price)}</strong>
           </div>
           <button type="button" className="btn btn-primary" onClick={() => addToCart(product, qty)}>

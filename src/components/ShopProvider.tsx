@@ -1,24 +1,19 @@
 'use client';
 
-import Link from 'next/link';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { api, ApiError, getToken, setToken, type Customer, type ShopProduct } from '@/lib/api';
+import { api, ApiError, getToken, setToken, TOKEN_KEY, type Customer, type ShopProduct } from '@/lib/api';
+import { clearSnapshot, mergeBags, readSnapshot, sameAsSnapshot, snapshotOf, writeSnapshot, type Bag, type CartLine } from '@/lib/bag';
+import { storeKey } from '@/lib/store';
 import { CartDrawer } from './CartDrawer';
+import Link, { useStore } from './Store';
 
-export type CartLine = {
-  product_id: string;
-  sku: string;
-  name: string;
-  price: number;
-  image: string | null;
-  qty: number;
-};
+export type { CartLine };
 
 export const MAX_QTY = 20;
-const CART_KEY = 'rs_cart';
-const WISH_KEY = 'rs_wishlist';
-const RECENT_KEY = 'rs_recent';
 const MAX_RECENT = 12;
+const SAVE_DELAY = 400;
+const LOGOUT_WAIT = 4000;
+const REFRESH_EVERY = 30000;
 
 type Toast = { id: number; text: string; href?: string; linkText?: string };
 
@@ -26,7 +21,8 @@ type ShopState = {
   ready: boolean;
   cart: CartLine[];
   cartCount: number;
-  addToCart: (p: ShopProduct, qty?: number) => void;
+  /** Opens the cart drawer unless open is false. */
+  addToCart: (p: ShopProduct, qty?: number, open?: boolean) => void;
   setQty: (productId: string, qty: number) => void;
   removeFromCart: (productId: string) => void;
   replaceCart: (lines: CartLine[]) => void;
@@ -47,7 +43,8 @@ type ShopState = {
   authChecked: boolean;
   signIn: (token: string, customer: Customer) => void;
   updateCustomer: (customer: Customer) => void;
-  signOut: () => void;
+  /** Saves the bag to the account, then empties it from this browser. */
+  signOut: () => Promise<void>;
 
   toast: (text: string, href?: string, linkText?: string) => void;
 };
@@ -69,9 +66,9 @@ function readIds(key: string): string[] {
   }
 }
 
-function readCart(): CartLine[] {
+function readCart(key: string): CartLine[] {
   try {
-    const raw = window.localStorage.getItem(CART_KEY);
+    const raw = window.localStorage.getItem(key);
     const parsed = raw ? (JSON.parse(raw) as CartLine[]) : [];
     return Array.isArray(parsed) ? parsed.filter((l) => l && l.product_id && l.qty > 0) : [];
   } catch {
@@ -80,6 +77,11 @@ function readCart(): CartLine[] {
 }
 
 export function ShopProvider({ children }: { children: React.ReactNode }) {
+  // The frame remounts this provider for each shop, so these keys never change while it lives.
+  const { slug } = useStore();
+  const CART_KEY = storeKey('rs_cart', slug);
+  const WISH_KEY = storeKey('rs_wishlist', slug);
+  const RECENT_KEY = storeKey('rs_recent', slug);
   const [ready, setReady] = useState(false);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [customer, setCustomer] = useState<Customer | null>(null);
@@ -90,9 +92,69 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
   const [recent, setRecent] = useState<string[]>([]);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // The account's bag belongs to the main shop; entrepreneur shops keep theirs in the browser.
+  const syncs = slug === '';
+  const bagRef = useRef<Bag>({ cart, wishlist });
+  bagRef.current = { cart, wishlist };
+  const customerId = customer?.id ?? '';
+  const customerRef = useRef(customerId);
+  customerRef.current = customerId;
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const lastSync = useRef(0);
+
+  /** Brings the browser and the account in step. Runs one at a time; rejects when it could not. */
+  const syncBag = useCallback((onlyIfChanged: boolean): Promise<void> => {
+    const run = async () => {
+      const owner = customerRef.current;
+      if (!owner || !getToken()) return;
+      if (onlyIfChanged && sameAsSnapshot(bagRef.current, readSnapshot(owner))) return;
+      const account = await api<Bag>('/shop/me/bag');
+      // Logged out or changed account while waiting.
+      if (customerRef.current !== owner || !getToken()) return;
+      const merged = mergeBags(bagRef.current, readSnapshot(owner), account);
+      const snap = snapshotOf(merged);
+      setCart(merged.cart);
+      setWishlist(merged.wishlist);
+      if (!sameAsSnapshot(account, snap)) {
+        await api('/shop/me/bag', {
+          method: 'PUT',
+          body: { cart: merged.cart.map((l) => ({ product_id: l.product_id, qty: l.qty })), wishlist: merged.wishlist },
+        });
+      }
+      if (customerRef.current !== owner) return;
+      writeSnapshot(owner, snap);
+      lastSync.current = Date.now();
+    };
+    const next = queue.current.then(run);
+    queue.current = next.catch(() => undefined);
+    return next;
+  }, []);
+
+  // After logging in (or opening the site logged in), fetch the account's bag.
+  useEffect(() => {
+    if (syncs && ready && customerId) syncBag(false).catch(() => undefined);
+  }, [syncs, ready, customerId, syncBag]);
+
+  // Save changes shortly after they are made.
+  useEffect(() => {
+    if (!syncs || !ready || !customerId) return;
+    const t = setTimeout(() => syncBag(true).catch(() => undefined), SAVE_DELAY);
+    return () => clearTimeout(t);
+  }, [syncs, ready, customerId, cart, wishlist, syncBag]);
+
+  // Coming back to the tab picks up changes made on another device.
+  useEffect(() => {
+    if (!syncs || !customerId) return;
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastSync.current > REFRESH_EVERY) syncBag(false).catch(() => undefined);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [syncs, customerId, syncBag]);
+
   // Load the saved cart and check the saved session once, in the browser.
   useEffect(() => {
-    setCart(readCart());
+    setCart(readCart(CART_KEY));
     setWishlist(readIds(WISH_KEY));
     setRecent(readIds(RECENT_KEY));
     setReady(true);
@@ -106,29 +168,33 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
         if (err instanceof ApiError && err.status === 401) setToken(null);
       })
       .finally(() => setAuthChecked(true));
-  }, []);
+  }, [CART_KEY, WISH_KEY, RECENT_KEY]);
 
   // Keep other tabs in step with this one.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
-      if (e.key === CART_KEY) setCart(readCart());
+      if (e.key === CART_KEY) setCart(readCart(CART_KEY));
       if (e.key === WISH_KEY) setWishlist(readIds(WISH_KEY));
+      if (e.key === TOKEN_KEY) {
+        if (!e.newValue) setCustomer(null);
+        else api<Customer>('/shop/me').then(setCustomer).catch(() => undefined);
+      }
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
-  }, []);
+  }, [CART_KEY, WISH_KEY]);
 
   useEffect(() => {
     if (ready) window.localStorage.setItem(CART_KEY, JSON.stringify(cart));
-  }, [cart, ready]);
+  }, [cart, ready, CART_KEY]);
 
   useEffect(() => {
     if (ready) window.localStorage.setItem(WISH_KEY, JSON.stringify(wishlist));
-  }, [wishlist, ready]);
+  }, [wishlist, ready, WISH_KEY]);
 
   useEffect(() => {
     if (ready) window.localStorage.setItem(RECENT_KEY, JSON.stringify(recent));
-  }, [recent, ready]);
+  }, [recent, ready, RECENT_KEY]);
 
   useEffect(() => () => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
@@ -141,7 +207,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const addToCart = useCallback(
-    (p: ShopProduct, qty = 1) => {
+    (p: ShopProduct, qty = 1, open = true) => {
       setCart((prev) => {
         const existing = prev.find((l) => l.product_id === p.id);
         if (existing) {
@@ -149,7 +215,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
         }
         return [...prev, { product_id: p.id, sku: p.sku, name: p.name, price: p.price, image: p.images[0] ?? null, qty: Math.min(MAX_QTY, qty) }];
       });
-      setCartOpen(true);
+      if (open) setCartOpen(true);
     },
     []
   );
@@ -184,10 +250,27 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
     setCustomer(c);
   }, []);
 
-  const signOut = useCallback(() => {
+  const signOut = useCallback(async () => {
+    let saved = false;
+    if (syncs) {
+      const tooLong = new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), LOGOUT_WAIT));
+      saved = await Promise.race([syncBag(true), tooLong]).then(
+        () => true,
+        () => false
+      );
+    }
+    customerRef.current = '';
     setToken(null);
     setCustomer(null);
-  }, []);
+    // The bag is safe in the account, so the next person on this device starts empty. If it
+    // could not be saved it stays here and joins the account at the next login.
+    if (saved) {
+      clearSnapshot();
+      setCart([]);
+      setWishlist([]);
+      setRecent([]);
+    }
+  }, [syncs, syncBag]);
 
   const value = useMemo<ShopState>(
     () => ({

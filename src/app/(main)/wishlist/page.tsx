@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link, { useStore } from '@/components/Store';
 import { useMemo } from 'react';
 import { ProductCard } from '@/components/ProductCard';
 import { RecentlyViewed } from '@/components/ProductRail';
@@ -9,7 +9,8 @@ import type { ShopProduct } from '@/lib/api';
 import { useProducts } from '@/lib/useProducts';
 
 export default function WishlistPage() {
-  const { wishlist, ready, addToCart } = useShop();
+  const { wishlist, ready, addToCart, customer, authChecked } = useShop();
+  const { partner } = useStore();
   const all = useProducts(ready);
   const items = useMemo(() => {
     if (!all) return null;
@@ -23,7 +24,19 @@ export default function WishlistPage() {
       <div className="row" style={{ justifyContent: 'space-between', gap: 12, marginBottom: 20 }}>
         <div>
           <h1 className="page-title">Your wishlist</h1>
-          <p className="muted" style={{ margin: '4px 0 0' }}>Saved on this device. No account needed.</p>
+          <p className="muted" style={{ margin: '4px 0 0' }}>
+            {partner ? (
+              'Saved on this device.'
+            ) : customer ? (
+              'Saved to your account, so it is here every time you log in.'
+            ) : authChecked ? (
+              <>
+                Saved on this device. <Link href="/login?next=/wishlist">Log in</Link> to keep it in your account.
+              </>
+            ) : (
+              ' '
+            )}
+          </p>
         </div>
         {available.length > 1 && (
           <button type="button" className="btn btn-primary" onClick={() => available.forEach((p) => addToCart(p))}>
@@ -49,9 +62,7 @@ export default function WishlistPage() {
       ) : (
         <div className="product-grid">
           {items.map((p) => (
-            <div className="reveal" key={p.id}>
-              <ProductCard product={p} />
-            </div>
+            <ProductCard key={p.id} product={p} />
           ))}
         </div>
       )}

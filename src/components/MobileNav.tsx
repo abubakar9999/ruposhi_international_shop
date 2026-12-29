@@ -1,18 +1,19 @@
 'use client';
 
-import Link from 'next/link';
+import Link, { useStore } from './Store';
 import { usePathname } from 'next/navigation';
-import { BagIcon, HeartIcon, HomeIcon, UserIcon } from './Icons';
+import { BagIcon, HeartIcon, HomeIcon, TruckIcon, UserIcon } from './Icons';
 import { useShop } from './ShopProvider';
 
 /** App-style bottom bar on phones. Hidden on checkout so it never covers the order button. */
 export function MobileNav() {
   const pathname = usePathname();
   const { cartCount, wishlist, customer, ready, openCart } = useShop();
-  if (pathname.startsWith('/checkout')) return null;
+  const { partner, path } = useStore();
+  if (pathname.startsWith(path('/checkout'))) return null;
 
   const accountHref = customer ? '/account' : '/login';
-  const is = (p: string) => (p === '/' ? pathname === '/' : pathname.startsWith(p));
+  const is = (p: string) => (p === '/' ? pathname === path('/') : pathname.startsWith(path(p)));
 
   return (
     <nav className="mobile-nav" aria-label="Quick links">
@@ -34,10 +35,17 @@ export function MobileNav() {
         </span>
         <span>Cart</span>
       </button>
-      <Link href={accountHref} aria-current={is('/account') || is('/login') ? 'page' : undefined}>
-        <UserIcon size={20} />
-        <span>{customer ? 'Account' : 'Log in'}</span>
-      </Link>
+      {partner ? (
+        <Link href="/track" aria-current={is('/track') ? 'page' : undefined}>
+          <TruckIcon />
+          <span>Track</span>
+        </Link>
+      ) : (
+        <Link href={accountHref} aria-current={is('/account') || is('/login') ? 'page' : undefined}>
+          <UserIcon size={20} />
+          <span>{customer ? 'Account' : 'Log in'}</span>
+        </Link>
+      )}
     </nav>
   );
 }

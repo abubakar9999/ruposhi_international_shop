@@ -23,19 +23,19 @@ export function Faq({ config }: { config: ShopConfig | null }) {
     { q: 'How do I pay?', a: 'Cash on delivery. You pay the rider when your parcel arrives, nothing is paid online.' },
     {
       q: 'Do I need an account to order?',
-      a: 'No. Just add products to your cart and enter your name, mobile number and delivery address. You can create a profile later if you want saved addresses and order history.',
+      a: 'No. Just add products to your cart and enter your name, mobile number and delivery address. With an account, your cart, wishlist, addresses and order history are there every time you log in.',
     },
     {
       q: 'Are the products genuine?',
-      a: "Yes. Ruposhi International is the official TIA'M distributor, and every unit comes from batch- and expiry-tracked stock.",
+      a: "Yes. Ruposhi International is the official TIA'M distributor in Bangladesh, and we track the batch and expiry date of everything we sell.",
     },
     { q: 'How do I track my order?', a: 'Use “Track an order” with your order number and mobile number, or see it in your account if you are logged in.' },
   ];
 
   return (
     <section aria-labelledby="faq-title" className="faq">
-      <div className="section-head" style={{ marginTop: 48 }}>
-        <h2 id="faq-title">Questions, answered</h2>
+      <div className="section-head">
+        <h2 id="faq-title">Questions and answers</h2>
       </div>
       <div className="faq-list">
         {items.map((it) => (

@@ -2,7 +2,7 @@ import { serverApiBase } from '@/lib/api';
 
 // Same-origin proxy to the Go API. Only the public shop endpoints and product photos pass;
 // staff routes are refused here so this site cannot be used to reach them.
-const ALLOWED = [/^shop(\/|$)/, /^product-images\/[0-9a-f-]+$/i];
+const ALLOWED = [/^shop(\/|$)/, /^(product|partner)-images\/[0-9a-f-]+$/i];
 
 export const dynamic = 'force-dynamic';
 

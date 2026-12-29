@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useShop, type CartLine } from '@/components/ShopProvider';
 import { api, type Address, type Area, type Customer, type ShopOrder } from '@/lib/api';
 import { PAYMENT_LABEL, SKIN_TYPES, STATUS_LABEL, displayName, money, normalizePhone, shortDate } from '@/lib/format';
@@ -13,9 +13,11 @@ export default function AccountPage() {
   const router = useRouter();
   const { customer, authChecked, signOut } = useShop();
   const [tab, setTab] = useState<Tab>('orders');
+  const [leaving, setLeaving] = useState(false);
+  const left = useRef(false);
 
   useEffect(() => {
-    if (authChecked && !customer) router.replace('/login?next=/account');
+    if (authChecked && !customer && !left.current) router.replace('/login?next=/account');
     if (customer && !customer.full_name) setTab('profile');
   }, [authChecked, customer, router]);
 
@@ -57,12 +59,15 @@ export default function AccountPage() {
             <button
               type="button"
               style={{ color: 'var(--muted)' }}
-              onClick={() => {
-                signOut();
+              disabled={leaving}
+              onClick={async () => {
+                left.current = true;
+                setLeaving(true);
+                await signOut();
                 router.push('/');
               }}
             >
-              Log out
+              {leaving ? 'Saving your cart…' : 'Log out'}
             </button>
           </nav>
         </div>
@@ -144,7 +149,7 @@ function Orders() {
             <strong style={{ minWidth: 80, textAlign: 'right' }}>{money(o.total)}</strong>
             <div className="row" style={{ gap: 8 }}>
               <Link href={`/order/${encodeURIComponent(o.order_number)}`} className="btn btn-outline btn-sm">
-                {o.status === 'delivered' || o.status === 'cancelled' ? 'Details' : 'Track'}
+                {['delivered', 'cancelled', 'returned'].includes(o.status) ? 'Details' : 'Track'}
               </Link>
               <button type="button" className="btn btn-dark btn-sm" onClick={() => reorder(o)}>
                 Reorder

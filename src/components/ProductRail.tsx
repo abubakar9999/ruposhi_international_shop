@@ -12,7 +12,7 @@ export function ProductRail({ title, products, id }: { title: string; products: 
   const headingId = id ?? `rail-${title.replace(/\W+/g, '-').toLowerCase()}`;
   return (
     <section aria-labelledby={headingId} className="rail-section">
-      <div className="section-head" style={{ marginTop: 40 }}>
+      <div className="section-head">
         <h2 id={headingId}>{title}</h2>
       </div>
       <div className="rail">

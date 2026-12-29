@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link from './Store';
 import { useRef, useState } from 'react';
 import type { ShopProduct } from '@/lib/api';
 import { ProductMedia } from './ProductMedia';
@@ -22,6 +22,8 @@ export function PhotoStrip({
 }) {
   const strip = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState(0);
+  // Cards load only their first photo until someone points at or swipes them, to save data.
+  const [touched, setTouched] = useState(false);
   const count = Math.max(1, product.images.length);
   const card = Boolean(href);
 
@@ -34,7 +36,7 @@ export function PhotoStrip({
 
   return (
     <>
-      <div className={card ? 'photo-strip' : 'photo-strip main'}>
+      <div className={card ? 'photo-strip' : 'photo-strip main'} onPointerEnter={() => setTouched(true)} onPointerDown={() => setTouched(true)}>
         <div
           ref={strip}
           className="photo-track"
@@ -45,7 +47,7 @@ export function PhotoStrip({
           onScroll={(e) => setShown(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}
         >
           {Array.from({ length: count }, (_, i) => {
-            const photo = <ProductMedia product={product} index={i} priority={priority && i === 0} />;
+            const photo = (i === 0 || !card || touched) && <ProductMedia product={product} index={i} priority={priority && i === 0} />;
             return href ? (
               <Link key={i} href={href} className="photo-slide" tabIndex={-1} draggable={false}>
                 {photo}

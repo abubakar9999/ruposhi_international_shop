@@ -2,10 +2,12 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { useStore } from '@/components/Store';
 import { normalizePhone } from '@/lib/format';
 
 export default function TrackPage() {
   const router = useRouter();
+  const { path } = useStore();
   const [number, setNumber] = useState('');
   const [phone, setPhone] = useState('');
   const [error, setError] = useState('');
@@ -19,7 +21,7 @@ export default function TrackPage() {
         const p = normalizePhone(phone);
         if (!n) return setError('Enter your order number, for example RS-100001.');
         if (!p) return setError('Enter the 11-digit mobile number you used for the order.');
-        router.push(`/order/${encodeURIComponent(n)}?phone=${p}`);
+        router.push(path(`/order/${encodeURIComponent(n)}?phone=${p}`));
       }}
     >
       <h1 style={{ margin: 0, fontSize: 26 }}>Track your order</h1>

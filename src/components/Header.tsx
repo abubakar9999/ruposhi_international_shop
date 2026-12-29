@@ -1,11 +1,12 @@
 'use client';
 
-import Link from 'next/link';
+import Link, { useStore } from './Store';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { imageSrc } from '@/lib/api';
 import { displayName, money } from '@/lib/format';
 import { useProducts } from '@/lib/useProducts';
-import { BagIcon, HeartIcon, SearchIcon, UserIcon } from './Icons';
+import { BagIcon, HeartIcon, SearchIcon, TruckIcon, UserIcon } from './Icons';
 import { ProductMedia } from './ProductMedia';
 import { useShop } from './ShopProvider';
 
@@ -13,6 +14,7 @@ const MAX_SUGGESTIONS = 6;
 
 function SearchBox() {
   const router = useRouter();
+  const { path } = useStore();
   const params = useSearchParams();
   const pathname = usePathname();
   const [q, setQ] = useState(params.get('q') ?? '');
@@ -23,8 +25,8 @@ function SearchBox() {
   const products = useProducts(wanted);
 
   useEffect(() => {
-    if (pathname === '/') setQ(params.get('q') ?? '');
-  }, [params, pathname]);
+    if (pathname === path('/')) setQ(params.get('q') ?? '');
+  }, [params, pathname, path]);
 
   // Close the suggestions on navigation.
   useEffect(() => {
@@ -37,7 +39,7 @@ function SearchBox() {
     const words = term.split(/\s+/);
     return products
       .filter((p) => {
-        const hay = `${p.name} ${p.name_bn} ${p.category} ${p.skin_types.join(' ')}`.toLowerCase();
+        const hay = `${p.name} ${p.name_bn} ${p.brand} ${p.category} ${p.skin_types.join(' ')}`.toLowerCase();
         return words.every((w) => hay.includes(w));
       })
       .slice(0, MAX_SUGGESTIONS);
@@ -47,7 +49,7 @@ function SearchBox() {
 
   const goSearch = () => {
     setFocused(false);
-    router.push(term ? `/?q=${encodeURIComponent(q.trim())}#products` : '/#products');
+    router.push(path(term ? `/?q=${encodeURIComponent(q.trim())}#products` : '/#products'));
   };
 
   return (
@@ -59,7 +61,7 @@ function SearchBox() {
         e.preventDefault();
         if (active >= 0 && matches[active]) {
           setFocused(false);
-          router.push(`/products/${matches[active].id}`);
+          router.push(path(`/products/${matches[active].id}`));
         } else goSearch();
       }}
       onBlur={(e) => {
@@ -95,7 +97,7 @@ function SearchBox() {
             setFocused(false);
           }
         }}
-        placeholder="Search serums, sunscreen, cleansers"
+        placeholder="Search products"
         autoComplete="off"
         role="combobox"
         aria-expanded={open}
@@ -124,7 +126,7 @@ function SearchBox() {
                 <strong className="ellipsis">{displayName(p.name)}</strong>
                 <span className="muted" style={{ fontSize: 13 }}>
                   {p.category}
-                  {!p.in_stock && ' · Out of stock'}
+                  {!p.in_stock && ', out of stock'}
                 </span>
               </span>
               <strong>{money(p.price)}</strong>
@@ -143,6 +145,7 @@ function SearchBox() {
 
 export function Header() {
   const { cartCount, customer, ready, wishlist, openCart } = useShop();
+  const { partner } = useStore();
   const firstName = customer?.full_name?.split(' ')[0];
   const [scrolled, setScrolled] = useState(false);
 
@@ -156,12 +159,20 @@ export function Header() {
   return (
     <header className={`site-header${scrolled ? ' scrolled' : ''}`}>
       <div className="announce">
-        Delivery in 1–3 days in Dhaka, 3–5 days outside · Cash on delivery · No account needed
+        Cash on delivery all over Bangladesh
       </div>
       <div className="shell">
-        <Link href="/" className="brand" aria-label="Ruposhi International shop home">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="Ruposhi International" width={131} height={48} />
+        <Link href="/" className="brand" aria-label={`${partner?.shop_name ?? 'Ruposhi International'} shop home`}>
+          {!partner ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src="/logo.png" alt="Ruposhi International" width={131} height={48} />
+          ) : (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {partner.logo && <img src={imageSrc(partner.logo)} alt="" className="partner-logo" />}
+              <span className="brand-name ellipsis">{partner.shop_name}</span>
+            </>
+          )}
         </Link>
         <Suspense fallback={<div className="search" />}>
           <SearchBox />
@@ -171,10 +182,17 @@ export function Header() {
             <HeartIcon size={20} />
             {ready && wishlist.length > 0 && <span className="dot-count">{wishlist.length}</span>}
           </Link>
-          <Link href={customer ? '/account' : '/login'} className="btn btn-outline">
-            <UserIcon />
-            <span>{customer ? firstName || 'My account' : 'Log in'}</span>
-          </Link>
+          {partner ? (
+            <Link href="/track" className="btn btn-outline">
+              <TruckIcon />
+              <span>Track order</span>
+            </Link>
+          ) : (
+            <Link href={customer ? '/account' : '/login'} className="btn btn-outline">
+              <UserIcon />
+              <span>{customer ? firstName || 'My account' : 'Log in'}</span>
+            </Link>
+          )}
           <button type="button" className="btn btn-dark" aria-label={`Open cart, ${cartCount} items`} onClick={openCart}>
             <BagIcon />
             <span>Cart</span>
